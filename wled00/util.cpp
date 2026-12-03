@@ -14,7 +14,9 @@
   #include "soc/rtc.h"
 #endif
 #include "mbedtls/sha1.h"   // for SHA1 on ESP32
+#ifndef WLED_BEVEL
 #include "esp_efuse.h"
+#endif
 #endif
 
 // helper to remove leading and trailing spaces (in-place - do not use with PROGMEM or F() strings)
@@ -978,6 +980,11 @@ void *allocate_buffer(size_t size, uint32_t type) {
 #define BOOTLOOP_ACTION_OTA      2     // swap the boot partition
 #define BOOTLOOP_ACTION_DUMP     3     // nothing seems to help, dump files to serial and reboot (until hardware reset)
 
+#ifdef WLED_BEVEL
+// A Bevel OS program does not restart the board: a crash ends the program only, and the OS says so
+void bootloopCheckOTA() {}
+void handleBootLoop() {}
+#else
 // Platform-agnostic abstraction
 enum class ResetReason {
   Power,
@@ -1115,6 +1122,7 @@ void handleBootLoop() {
 
   ESP.restart(); // restart cleanly and don't wait for another crash
 }
+#endif // WLED_BEVEL
 
 /*
  * Fixed point integer based Perlin noise functions by @dedehai
@@ -1317,7 +1325,7 @@ String computeSHA1(const String& input) {
   #endif
 }
 
-#ifdef ESP32
+#if defined(ESP32) && !defined(WLED_BEVEL) // a Bevel OS program uses the MAC address, as on the ESP8266
 #include "esp_adc_cal.h"
 #if ESP_IDF_VERSION < ESP_IDF_VERSION_VAL(4,4,7) // backwards compatibility patch
   #define ADC_ATTEN_DB_12 ADC_ATTEN_DB_11

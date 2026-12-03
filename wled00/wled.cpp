@@ -368,7 +368,7 @@ void WLED::setup()
   WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0); //disable brownout detection
   #endif
 
-  #ifdef ARDUINO_ARCH_ESP32
+  #if defined(ARDUINO_ARCH_ESP32) && !defined(WLED_BEVEL)
   gpio_pulldown_en((gpio_num_t)hardwareRX); delay(1); // suppress noise in case RX pin is floating (at low noise energy) - see issue #3128
   // note: can not use pinMode(): it routes GPIO through the GPIO matrix and detaches UART0 RX
   #endif
@@ -503,8 +503,10 @@ void WLED::setup()
 
   if (needsCfgSave) serializeConfigToFS(); // usermods required new parameters; need to wait for strip to be initialised #4752
 
+  #ifndef WLED_BEVEL // the network is set up in Bevel OS, not here: no Wi-Fi welcome page
   if (strcmp(multiWiFi[0].clientSSID, DEFAULT_CLIENT_SSID) == 0 && !configBackupExists())
     showWelcomePage = true;
+  #endif
 
   #ifndef ESP8266
   WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
@@ -646,6 +648,9 @@ void WLED::beginStrip()
 
 void WLED::initAP(bool resetAP)
 {
+#ifdef WLED_BEVEL
+  return; // no access point: the network is the OS's
+#endif
   if (apBehavior == AP_BEHAVIOR_BUTTON_ONLY && !resetAP)
     return;
 
@@ -687,6 +692,12 @@ void WLED::initAP(bool resetAP)
 void WLED::initConnection()
 {
   DEBUG_PRINTF_P(PSTR("initConnection() called @ %lus.\n"), millis()/1000);
+#ifdef WLED_BEVEL
+  // Bevel OS brings the network up (Ethernet, or Wi-Fi from its Network window); WLED only uses it
+  lastReconnectAttempt = millis();
+  showWelcomePage = false;
+  return;
+#endif
   #ifdef WLED_ENABLE_WEBSOCKETS
   ws.onEvent(wsEvent);
   #endif
@@ -900,6 +911,18 @@ void WLED::handleConnection()
   const unsigned long nowS = now/1000;
   #endif
   const bool wifiConfigured = WLED_WIFI_CONFIGURED;
+
+#ifdef WLED_BEVEL
+  // The OS owns the network: WLED's services (web server, UDP) are started once and stay up while
+  // the OS's link comes and goes
+  if (!interfacesInited) {
+    lastReconnectAttempt = now;
+    initInterfaces();
+    userConnected();
+    UsermodManager::connected();
+  }
+  return;
+#endif
 
   // ignore connection handling if WiFi is configured and scan still running
   // or within first 2s if WiFi is not configured or AP is always active

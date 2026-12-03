@@ -74,7 +74,11 @@ constexpr size_t  WLED_MAX_USERMOD_PALETTES     = WLED_USERMOD_PALETTE_ID_BASE -
     #include "driver/ledc.h" // needed for analog/LEDC channel counts
   #endif
   #define WLED_MAX_ANALOG_CHANNELS (LEDC_CHANNEL_MAX*LEDC_SPEED_MODE_MAX)
-  #if defined(CONFIG_IDF_TARGET_ESP32C3)    // 2 RMT, 6 LEDC, only has 1 I2S but NPB does not support it ATM
+  #if defined(WLED_BEVEL)                   // Bevel OS program: the OS drives strips on its RMT channels (4)
+    #define WLED_MAX_RMT_CHANNELS 4
+    #define WLED_MAX_I2S_CHANNELS 0
+    #define WLED_PLATFORM_ID 3       // the settings pages treat it like an S3 (4 RMT channels)
+  #elif defined(CONFIG_IDF_TARGET_ESP32C3)  // 2 RMT, 6 LEDC, only has 1 I2S but NPB does not support it ATM
     #define WLED_MAX_RMT_CHANNELS 2         // ESP32-C3 has 2 RMT output channels
     #define WLED_MAX_I2S_CHANNELS 0         // I2S not supported by NPB
     //#define WLED_MAX_ANALOG_CHANNELS 6
@@ -681,7 +685,9 @@ static_assert(WLED_MAX_BUSSES <= 32, "WLED_MAX_BUSSES exceeds hard limit");
 #endif
 
 // Defaults pins, type and counts to configure LED output
-#if defined(ESP8266) || defined(CONFIG_IDF_TARGET_ESP32C3)
+#if defined(WLED_BEVEL)
+  #define DEFAULT_LED_PIN 20   // Bevel OS: header pin 17, clear of the external DAC on GPIO1-4
+#elif defined(ESP8266) || defined(CONFIG_IDF_TARGET_ESP32C3)
   #ifdef WLED_ENABLE_DMX
     #define DEFAULT_LED_PIN 1
     #warning "Compiling with DMX. The default LED pin has been changed to pin 1."

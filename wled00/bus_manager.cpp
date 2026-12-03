@@ -8,7 +8,9 @@
 #include <ESPmDNS.h>
 #include "src/dependencies/network/Network.h" // for isConnected() (& WiFi)
 #include "driver/ledc.h"
+#ifndef WLED_BEVEL
 #include "soc/ledc_struct.h"
+#endif
 #endif
 #ifdef ESP8266
 #include "core_esp8266_waveform.h"
@@ -350,6 +352,15 @@ void BusDigital::setColorOrder(uint8_t colorOrder) {
 
 // credit @willmmiles & @netmindz https://github.com/wled/WLED/pull/4056
 std::vector<LEDType> BusDigital::getLEDTypes() {
+#ifdef WLED_BEVEL
+  // only the chips the OS can drive (one wire, on RMT)
+  std::vector<LEDType> all = BusDigital::getAllLEDTypes(), ok;
+  for (const LEDType &t : all) if (PolyBus::supported(t.id)) ok.push_back(t);
+  return ok;
+}
+
+std::vector<LEDType> BusDigital::getAllLEDTypes() {
+#endif
   return {
     {TYPE_WS2812_RGB,    "D",  PSTR("WS281x RGB")},
     {TYPE_WS2811_400KHZ, "D",  PSTR("400kHz RGB")},
@@ -585,9 +596,13 @@ void BusPwm::show() {
     unsigned ch = channel%8;  // group channel
     // directly write to LEDC struct as there is no HAL exposed function for dithering
     // duty has 20 bit resolution with 4 fractional bits (24 bits in total)
+    #ifdef WLED_BEVEL
+    ledcWrite(channel, duty >> bitShift);  // through the OS: no dithering or phase shift
+    #else
     LEDC.channel_group[gr].channel[ch].duty.duty = duty << ((!dithering)*4);  // lowest 4 bits are used for dithering, shift by 4 bits if not using dithering
     LEDC.channel_group[gr].channel[ch].hpoint.hpoint = hPoint >> bitShift;    // hPoint is at _depth resolution (needs shifting if dithering)
     ledc_update_duty((ledc_mode_t)gr, (ledc_channel_t)ch);
+    #endif
     #endif
 
     if (!_reversed) hPoint += duty;

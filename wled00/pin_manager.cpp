@@ -24,6 +24,14 @@ static uint8_t i2cAllocCount = 0; // allow multiple allocation of I2C bus pins b
 static uint8_t spiAllocCount = 0; // allow multiple allocation of SPI bus pins but keep track of allocations
 static PinOwner ownerTag[WLED_NUM_PINS] = { PinOwner::None };
 
+#ifdef WLED_BEVEL
+// Bevel OS program: the usable pins are the free ones on the board's expansion header, and a pin is
+// claimed from the OS when WLED allocates it (apps/wled/arduino.cpp)
+bool bevelPinUsable(uint8_t gpio);
+bool bevelPinClaim(uint8_t gpio);
+void bevelPinRelease(uint8_t gpio);
+#endif
+
 /// Actual allocation/deallocation routines
 bool PinManager::deallocatePin(byte gpio, PinOwner tag)
 {
@@ -36,6 +44,9 @@ bool PinManager::deallocatePin(byte gpio, PinOwner tag)
     return false;
   }
 
+  #ifdef WLED_BEVEL
+  if (bitRead(pinAlloc, gpio)) bevelPinRelease(gpio);
+  #endif
   bitWrite(pinAlloc, gpio, false);
   ownerTag[gpio] = PinOwner::None;
   return true;
@@ -117,6 +128,20 @@ bool PinManager::allocateMultiplePins(const managed_pin_type * mptArray, byte ar
     return false;
   }
 
+  #ifdef WLED_BEVEL
+  // claim them from the OS, all or none
+  for (int i = 0; i < arrayElementCount; i++) {
+    byte gpio = mptArray[i].pin;
+    if (gpio == 0xFF || gpio >= WLED_NUM_PINS || bitRead(pinAlloc, gpio)) continue;
+    if (!bevelPinClaim(gpio)) {
+      for (int j = 0; j < i; j++) {
+        byte g = mptArray[j].pin;
+        if (g != 0xFF && g < WLED_NUM_PINS && !bitRead(pinAlloc, g)) bevelPinRelease(g);
+      }
+      return false;
+    }
+  }
+  #endif
   if (tag==PinOwner::HW_I2C) i2cAllocCount++;
   if (tag==PinOwner::HW_SPI) spiAllocCount++;
 
@@ -169,6 +194,9 @@ bool PinManager::allocatePin(byte gpio, bool output, PinOwner tag)
     return false;
   }
 
+  #ifdef WLED_BEVEL
+  if (!bevelPinClaim(gpio)) return false;
+  #endif
   bitWrite(pinAlloc, gpio, true);
   ownerTag[gpio] = tag;
   DEBUG_PRINTF_P(PSTR("PIN ALLOC: Pin %d successfully allocated by 0x%02X.\n"), gpio, static_cast<int>(ownerTag[gpio]));
@@ -206,6 +234,9 @@ bool PinManager::isPinAllocated(byte gpio, PinOwner tag)
 bool PinManager::isPinOk(byte gpio, bool output)
 {
   if (gpio >= WLED_NUM_PINS) return false;     // catch error case, to avoid array out-of-bounds access
+#ifdef WLED_BEVEL
+  return bevelPinUsable(gpio);                 // a header pin that neither the system nor another program holds
+#endif
 #ifdef ARDUINO_ARCH_ESP32
   if (digitalPinIsValid(gpio)) {
   #if defined(CONFIG_IDF_TARGET_ESP32C3)

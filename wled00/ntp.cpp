@@ -190,6 +190,20 @@ void handleTime() {
 
 void handleNetworkTime()
 {
+#ifdef WLED_BEVEL
+  // Bevel OS keeps the clock (its clock chip, set from the network): take the time from it once a minute
+  static unsigned long lastOsSync = 0;
+  if (lastOsSync && millis() - lastOsSync < 60000) return;
+  time_t now = time(nullptr);
+  if (now < 1700000000) return;   // not set yet
+  lastOsSync = millis();
+  toki.setTime((uint32_t)now, TOKI_NO_MS_ACCURACY, TOKI_TS_RTC);
+  ntpLastSyncTime = millis();
+  if (countdownTime - toki.second() > 0) countdownOverTriggered = false;
+  updateLocalTime();
+  calculateSunriseAndSunset();
+  return;
+#endif
   static std::shared_ptr<AsyncDNS> ntpDNSlookup;
   
   if (ntpEnabled && ntpConnected && millis() - ntpLastSyncTime > (1000*NTP_SYNC_INTERVAL) && WLED_CONNECTED)

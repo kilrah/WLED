@@ -210,6 +210,9 @@ void getSettingsJS(byte subPage, Print& settingsScript)
 
   if (subPage == SUBPAGE_MENU)
   {
+  #ifdef WLED_BEVEL // the network is Bevel OS's: no WiFi & Network page
+    settingsScript.print(F("document.querySelectorAll('button').forEach(b=>{if((b.getAttribute('onclick')||'').indexOf('/settings/wifi')>=0)b.style.display='none';});"));
+  #endif
   #ifdef WLED_DISABLE_2D // include only if 2D is not compiled in
     settingsScript.print(F("gId('2dbtn').style.display='none';"));
   #endif

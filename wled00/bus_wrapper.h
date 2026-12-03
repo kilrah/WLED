@@ -2,6 +2,10 @@
 #ifndef BusWrapper_h
 #define BusWrapper_h
 
+#ifdef WLED_BEVEL
+// Bevel OS program: the OS sends the pixels on its RMT channels, see apps/wled/shim/bevel_bus_wrapper.h
+#include "bevel_bus_wrapper.h"
+#else
 //#define NPB_CONF_4STEP_CADENCE
 #include "NeoPixelBus.h"
 
@@ -1400,4 +1404,5 @@ class PolyBus {
     return t;
   }
 };
+#endif // WLED_BEVEL
 #endif

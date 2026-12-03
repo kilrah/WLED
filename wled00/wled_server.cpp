@@ -770,6 +770,12 @@ void serveSettings(AsyncWebServerRequest* request, bool post) {
     subPage = SUBPAGE_PINREQ; // require PIN
   }
 
+  #ifdef WLED_BEVEL
+  if (subPage == SUBPAGE_WIFI) { // Bevel OS connects the board: WLED has no network settings of its own
+    serveMessage(request, 200, F("Network"), F("The network is set up in Bevel OS (Network)."), 254);
+    return;
+  }
+  #endif
   // if OTA locked or too frequent PIN entry requests fail hard
   if ((subPage == SUBPAGE_WIFI && wifiLock && otaLock) || (post && pinRequired && millis()-lastEditTime < PIN_RETRY_COOLDOWN))
   {

@@ -273,6 +273,9 @@ class BusDigital : public Bus {
     void cleanup();
 
     static std::vector<LEDType> getLEDTypes();
+#ifdef WLED_BEVEL
+    static std::vector<LEDType> getAllLEDTypes();
+#endif
 
   private:
     uint8_t  _skip;
